@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { gitStatus, gitStatusAsync, resolveExecutable } from '../src/git.js';
-import { trustedPathDirectories } from '../src/runtime/command.js';
+import { trustedPathDirectories, withPath } from '../src/runtime/command.js';
 
 const gitOptions = { showFileStats: true, showWorktree: true, showDirty: true };
 const gitAvailable = spawnSync('git', ['--version']).status === 0;
 const jjAvailable = spawnSync('jj', ['--version']).status === 0;
 
 function temp(context) {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'agy-hud-vcs-')));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'agy-hud-vcs-')));
   context.after(() => rmSync(dir, { force: true, recursive: true }));
   return dir;
 }
@@ -37,7 +37,7 @@ test('a missing Git binary resolves to null and cancels the probe timeout', asyn
   const emptyPath = temp(context);
   const env = process.env;
   context.after(() => { process.env = env; });
-  process.env = { ...env, PATH: emptyPath };
+  process.env = withPath(env, emptyPath);
   if (process.platform === 'win32') {
     // Even if an untrusted checkout contains git.exe, PATH resolution must ignore cwd.
     copyFileSync(process.execPath, join(cwd, 'git.exe'));
@@ -56,6 +56,9 @@ test('Windows PATH parsing unquotes qualified entries and rejects drive-relative
     trustedPathDirectories('relative;\\tools;/bin;C:relative;"C:\\Program Files\\Git\\cmd";"\\\\server\\share\\bin";\\\\incomplete', 'win32'),
     ['C:\\Program Files\\Git\\cmd', '\\\\server\\share\\bin'],
   );
+  assert.deepEqual(withPath({ Path: 'C:\\legacy', PATH: 'C:\\dup', OTHER: '1' }, 'C:\\clean'), {
+    OTHER: '1', PATH: 'C:\\clean',
+  });
   if (process.platform === 'win32' && gitAvailable) {
     const repo = temp(context);
     init(repo);
@@ -63,7 +66,7 @@ test('Windows PATH parsing unquotes qualified entries and rejects drive-relative
     assert.ok(gitExe);
     const env = process.env;
     context.after(() => { process.env = env; });
-    process.env = { ...env, PATH: `\\tools;"${dirname(gitExe)}"` };
+    process.env = withPath(env, `\\tools;"${dirname(gitExe)}"`);
     assert.equal(resolveExecutable('git'), gitExe);
     assert.equal((await statusFromBoth(repo, {})).branch, 'main');
   }

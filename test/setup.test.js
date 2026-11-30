@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, delimiter, join, sep } from 'node:path';
 import { test } from 'node:test';
 import { applySetupPreferences, preferences } from '../src/preferences.js';
+import { withPath } from '../src/runtime/command.js';
 import { bindingPaths, cliCommand, diagnoseInstallation, install, printSettings, skillCommand, uninstall } from '../src/setup.js';
 
 const isWindows = process.platform === 'win32';
@@ -52,7 +53,7 @@ test('session settings quote paths for the shell used by agy and ignore binaries
   assert.equal(statusLine.type, 'command');
   if (isWindows) assert.doesNotMatch(statusLine.command, /"/, 'Windows command must be quote-free for Go cmd /c');
   const pathWithAmpersand = [isWindows ? 'C:\\R&D\\bin' : '/tmp/R&D/bin', process.env.PATH].filter(Boolean).join(delimiter);
-  const env = { ...process.env, PATH: pathWithAmpersand };
+  const env = withPath(process.env, pathWithAmpersand);
   assert.equal(runAgyShell(statusLine.command, { cwd: evilCwd, env }).replace(/\r\n$/, '\n'), 'ready-rd\n');
   assert.equal(runAgyShell(`${cliCommand({ executable, script })} hook SessionStart`, { cwd: evilCwd, env }).replace(/\r\n$/, '\n'), 'ready-rd:hook:SessionStart\n');
 });
@@ -75,6 +76,7 @@ test('Windows cliCommand and bindingPaths round-trip extraCommand without expand
   assert.match(skillCommand({ executable, script, platform: 'win32' }), /^& \{ /);
   assert.throws(() => cliCommand({ executable: 'C:\\bad\npath\\node.exe', script: 'C:\\cli.js', platform: 'win32' }), /control characters/);
   assert.throws(() => cliCommand({ executable: 'C:\\dir\\node copy.exe', script: 'C:\\cli.js', platform: 'win32' }), /Unsupported Windows executable/);
+  assert.throws(() => cliCommand({ executable: 'C:\\bang!dir\\node.exe', script: 'C:\\cli.js', platform: 'win32' }), /Unsupported Windows executable/);
   assert.throws(() => cliCommand({ executable: '\\nodejs\\node.exe', script: 'C:\\cli.js', platform: 'win32' }), /Unsupported Windows executable/);
 });
 
@@ -240,6 +242,25 @@ test('rebinds an extended command and restores the original statusline', async (
   await writeFile(settingsPath, JSON.stringify(rebound));
   await uninstall({ settingsPath });
   assert.deepEqual(await readSettings(settingsPath), original);
+});
+
+test('updating extraCommand on an owned binding preserves backup metadata and avoids self-backup', async (context) => {
+  const directory = await temporaryDirectory(context);
+  const noBackupSettings = join(directory, 'no-backup-settings.json');
+  await writeFile(noBackupSettings, JSON.stringify({ ...JSON.parse(printSettings()), theme: 'dark' }));
+  await install({ settingsPath: noBackupSettings, extraCommand: 'hostname' });
+  await uninstall({ settingsPath: noBackupSettings });
+  assert.deepEqual(await readSettings(noBackupSettings), { theme: 'dark' });
+
+  const createdSettings = join(directory, 'created-settings.json');
+  const oldScript = join(directory, 'prior-cli.js');
+  await writeFile(oldScript, '');
+  await install({ settingsPath: createdSettings, script: oldScript });
+  await writeFile(createdSettings, JSON.stringify(JSON.parse(printSettings())));
+  await install({ settingsPath: createdSettings, extraCommand: 'hostname' });
+  assert.equal((await readSettings(backup(createdSettings))).createdSettings, true);
+  await uninstall({ settingsPath: createdSettings });
+  await assert.rejects(stat(createdSettings), { code: 'ENOENT' });
 });
 
 test('restores HUD preferences and their prior undo record if settings change before commit', async (context) => {

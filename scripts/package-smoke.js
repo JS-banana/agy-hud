@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withPath } from '../src/runtime/command.js';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
@@ -22,10 +23,12 @@ const powershell = isWindows
   ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   : '';
 const env = {
-  ...process.env,
+  ...withPath(
+    process.env,
+    [isWindows ? 'C:\\R&D\\bin' : '', dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
+  ),
   HOME: home,
   USERPROFILE: home,
-  PATH: [isWindows ? 'C:\\R&D\\bin' : '', dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
   XDG_CONFIG_HOME: join(home, '.config'),
   XDG_CACHE_HOME: join(home, '.cache'),
   AGY_HUD_CONFIG: configPath,
@@ -192,7 +195,7 @@ try {
   second(['skill', 'install']);
   const reboundSkill = installedSkillCommand(second, skill);
   assert.notEqual(reboundSkill, originalSkill);
-  if (!isWindows) assert.equal(reboundSkill, newCommand);
+  assert.equal(newCommand, JSON.parse(second(['settings', '--extra-cmd', 'echo smoke-extra']).stdout).statusLine.command);
   assert.match(runSkill(`${reboundSkill} preview --plain`, { cwd: workspace }).stdout, /Context/);
   second(['skill', 'uninstall']);
   assert.ok(!existsSync(skill));

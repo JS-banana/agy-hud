@@ -360,6 +360,7 @@ test('reuses hook tool counts while stable, expires running tools, and invalidat
   record('PostToolUse', 3, 'read_file');
   assert.deepEqual(readAt(elapsed).completed.map(({ name }) => name), ['Read']);
   const saved = JSON.parse(readFileSync(cache, 'utf8'));
+  assert.match(saved.fingerprint, /:[a-f0-9]{64}$/);
   writeFileSync(cache, JSON.stringify({ ...saved, completed: [{ name: 'invalid', count: -1 }] }));
   assert.deepEqual(readAt(elapsed).completed.map(({ name }) => name), ['Read']);
 

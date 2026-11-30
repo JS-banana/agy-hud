@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { toolCall } from './activity.js';
@@ -98,7 +99,7 @@ function toolsFingerprint(path) {
   try {
     const info = statSync(path, { bigint: true });
     if (!info.isDirectory()) return null;
-    const entries = readdirSync(path).sort().join(',');
+    const entries = createHash('sha256').update(readdirSync(path).sort().join('\0')).digest('hex');
     return [info.dev, info.ino, info.mtimeNs, info.ctimeNs, entries].join(':');
   } catch { return null; }
 }

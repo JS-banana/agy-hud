@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import { basename, delimiter, dirname, join, resolve, win32 } from 'node:path';
-import { isQualifiedPath, readCommand, trustedPathDirectories } from './runtime/command.js';
+import { isQualifiedPath, readCommand, trustedPathDirectories, withPath } from './runtime/command.js';
 
 const readOptions = {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
@@ -14,7 +14,7 @@ function commandEnvironment() {
   const fallback = process.platform === 'win32'
     ? join(process.env.SystemRoot || 'C:\\Windows', 'System32')
     : '/usr/bin:/bin';
-  return { ...process.env, PATH: path || fallback, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' };
+  return { ...withPath(process.env, path || fallback), GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' };
 }
 
 // Resolve an explicit .exe from trusted PATH entries on Windows so CreateProcessW

@@ -19,7 +19,7 @@ export const settingsPath = () => join(homedir(), '.gemini', 'antigravity-cli', 
 const SETTINGS_BYTES = 1024 * 1024;
 const entryPoint = fileURLToPath(new URL('./cli.js', import.meta.url));
 
-const WIN_BOOTSTRAP_RE = /^set NoDefaultCurrentDirectoryInExePath=1&&set AGY_HUD_DIR=([^"\r\n;%]+)&&%SystemRoot%\\System32\\cmd\.exe \/d \/v:on \/c set PATH=!AGY_HUD_DIR!;!PATH!\^&\^&set AGY_HUD_DIR=\^&\^&([^\s"&|<>()^%!\r\n]+) -e const\{pathToFileURL:u\}=require\^\^\^\('node:url'\^\^\^\),a=JSON\.parse\^\^\^\(Buffer\.from\^\^\^\('([A-Za-z0-9_-]+)','base64url'\^\^\^\)\+''\^\^\^\);process\.argv\.splice\^\^\^\(1,0,\.\.\.a\^\^\^\);import\^\^\^\(u\^\^\^\(a\[0\]\^\^\^\)\.href\^\^\^\) --$/;
+const WIN_BOOTSTRAP_RE = /^set NoDefaultCurrentDirectoryInExePath=1&&set AGY_HUD_DIR=([^"\r\n;%!]+)&&%SystemRoot%\\System32\\cmd\.exe \/d \/v:on \/c set PATH=!AGY_HUD_DIR!;!PATH!\^&\^&set AGY_HUD_DIR=\^&\^&([^\s"&|<>()^%!\r\n]+) -e const\{pathToFileURL:u\}=require\^\^\^\('node:url'\^\^\^\),a=JSON\.parse\^\^\^\(Buffer\.from\^\^\^\('([A-Za-z0-9_-]+)','base64url'\^\^\^\)\+''\^\^\^\);process\.argv\.splice\^\^\^\(1,0,\.\.\.a\^\^\^\);import\^\^\^\(u\^\^\^\(a\[0\]\^\^\^\)\.href\^\^\^\) --$/;
 
 /** @param {string} value */
 function quotePosix(value) {
@@ -37,7 +37,7 @@ function windowsCliCommand({ executable, script, extraCommand }) {
   }
   const exeDir = win32.dirname(executable);
   const exeName = win32.basename(executable);
-  if (!isQualifiedPath(executable, 'win32') || !exeDir || !exeName || /[";%]/.test(exeDir) || /[\s"&|<>()^%!;]/.test(exeName)) {
+  if (!isQualifiedPath(executable, 'win32') || !exeDir || !exeName || /[";%!]/.test(exeDir) || /[\s"&|<>()^%!;]/.test(exeName)) {
     throw new Error('Unsupported Windows executable path for cmd.exe statusline invocation.');
   }
   const escapedDir = exeDir.replace(/([&|<>()^])/g, '^$1');
@@ -201,7 +201,11 @@ function planInstall(path, backupPath, original, backup, options) {
     : desired;
   const saved = managed && backup
     ? { ...backup.value, commands: [...new Set([managed.base, baseCommand])] }
-    : { commands: [baseCommand], createdSettings: !original, previous: owned && backup ? backup.value.previous : settings.statusLine };
+    : owned && backup
+      ? { ...backup.value, commands: [...new Set([...backup.value.commands, baseCommand])] }
+      : owned
+        ? { commands: [baseCommand], createdSettings: false }
+        : { commands: [baseCommand], createdSettings: !original, previous: settings.statusLine };
   return {
     custom,
     text: serialize(path, { ...settings, statusLine }),

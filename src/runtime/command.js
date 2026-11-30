@@ -41,6 +41,20 @@ export function trustedPathDirectories(pathValue = process.env.PATH ?? '', platf
   return directories;
 }
 
+/** Return a shallow copy of env with any case-variant PATH keys replaced by PATH.
+ *  @param {NodeJS.ProcessEnv} env @param {string} pathValue
+ *  @returns {NodeJS.ProcessEnv}
+ */
+export function withPath(env, pathValue) {
+  /** @type {NodeJS.ProcessEnv} */
+  const copy = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() !== 'path') copy[key] = value;
+  }
+  copy.PATH = pathValue;
+  return copy;
+}
+
 /** Read bounded UTF-8 stdout from an optional status line probe.
  *  @param {string} command @param {string[]} args
  *  @param {{cwd?: string, env?: NodeJS.ProcessEnv, timeout: number, maxBuffer: number, windowsVerbatimArguments?: boolean}} options
@@ -81,16 +95,20 @@ export async function readCommand(command, args, { cwd, env, timeout, maxBuffer,
             const killer = spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
               stdio: 'ignore', windowsHide: true,
             });
-            killer.once('error', () => {
-              child.kill('SIGKILL');
+            const completeKiller = (/** @type {boolean} */ fallbackKill) => {
+              if (killerDone) return;
+              clearTimeout(killerTimer);
+              if (fallbackKill) child.kill('SIGKILL');
               killerDone = true;
               finish();
-            });
-            killer.once('close', (code) => {
-              if (code !== 0) child.kill('SIGKILL');
-              killerDone = true;
-              finish();
-            });
+            };
+            const killerTimer = setTimeout(() => {
+              killer.kill('SIGKILL');
+              completeKiller(true);
+            }, 1000);
+            killerTimer.unref?.();
+            killer.once('error', () => completeKiller(true));
+            killer.once('close', (code) => completeKiller(code !== 0));
             return;
           } catch {
             killerDone = true;

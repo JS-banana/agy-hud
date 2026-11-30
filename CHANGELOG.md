@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
 ### Added
 
 - Windows (`win32`) support for setup, `cmd.exe` status line and hook command quoting, PowerShell `/agy-hud` skill bindings, `--extra-cmd` probes (with process-tree cleanup on timeout), and Git/Jujutsu status probes (resolving `.exe` binaries from qualified `PATH` entries rather than the repository working directory).
@@ -48,7 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Guided `setup` wizard and the `init`, `config`, `install`, `uninstall`, `doctor`, `report`, `preview`, and `hooks` commands, with automatic backup and restore of an existing status line
 - JSON Schema for editor validation and an installable `agy-hub` Agent skill for plain-language configuration
 
-[Unreleased]: https://github.com/JS-banana/agy-hud/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JS-banana/agy-hud/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JS-banana/agy-hud/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JS-banana/agy-hud/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JS-banana/agy-hud/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JS-banana/agy-hud/releases/tag/v0.4.0

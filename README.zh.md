@@ -121,6 +121,10 @@ node src/cli.js config undo
 | `gitStatus.showFileStats` | `false` | 在分支旁显示变更文件数或增删行数 |
 | `display.customLine` | `""` | 在项目行显示自定义文字，如 `⚡阳光彩虹小白马`；颜色由 `colors.custom` 控制，位置可通过 `projectLineOrder` 中的 `"custom"` 排序 |
 
+开启 `showCost`、`showTools`、`sevenDayThreshold: 0` 与 `customLine` 后的实际效果：
+
+![定制后的 AGY HUD 效果特写，展示模型与思考强度、Git 分支、估算会话费用、自定义文字、运行状态、5 小时与周配额及实时工具调用](docs/assets/agy-hud-custom-preview.png)
+
 完整配置项、配色、JSON Schema 与环境变量见 [完整配置参考](docs/configuration.md)；数据来源、API 费率与可选 Hooks 见 [Antigravity 集成指南](docs/integration.md)。
 
 ## 排查、升级与卸载

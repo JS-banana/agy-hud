@@ -121,6 +121,10 @@ Commonly tuned options:
 | `gitStatus.showFileStats` | `false` | Show changed file counts and line diffs next to the Git branch |
 | `display.customLine` | `""` | Custom text on the project row, e.g. `⚡ ship it`; color via `colors.custom`, order via `"custom"` in `projectLineOrder` |
 
+Example with `showCost`, `showTools`, `sevenDayThreshold: 0`, and `customLine` enabled:
+
+![Customized AGY HUD showing the active model and effort indicator, Git branch, estimated session cost, custom label, working state, 5-hour and weekly quotas, and live tool activity](docs/assets/agy-hud-custom-preview.png)
+
 See [Configuration reference](docs/configuration.md) for all options, colors, JSON Schema setup, and environment variables, and [Antigravity integration](docs/integration.md) for data sources, API cost rates, and optional hooks.
 
 ## Diagnostics, Upgrade & Uninstall

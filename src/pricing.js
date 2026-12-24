@@ -43,9 +43,9 @@ const modelRates = new Map([
 function modelKey(value) {
   if (typeof value !== 'string') return '';
   return value.trim().toLowerCase().replace(/^models\//, '')
-    .replace(/\s*\((?:thinking|low|medium|high|extra|xhigh|max)\)$/, '')
+    .replace(/\s*\((?:thinking|low|medium|high|extra(?:\s+high)?|xhigh|max)\)$/, '')
     .replace(/[.\s]+/g, '-')
-    .replace(/-(?:thinking|low|medium|high|extra|xhigh|max)$/, '');
+    .replace(/-(?:thinking|low|medium|high|extra(?:-high)?|xhigh|max)$/, '');
 }
 
 /** Resolve the session display amount without changing the reported cost or its ledger.

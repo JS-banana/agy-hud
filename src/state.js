@@ -14,17 +14,20 @@ export const validConversation = (id) => typeof id === 'string' && /^[\da-f]{8}(
 /** @param {Record<string, unknown>} window */
 function contextUsage(window) {
   const current = objectOrEmpty(window.current_usage);
-  const input = nonnegative(current.input_tokens);
-  const cacheRead = nonnegative(current.cache_read_input_tokens);
-  const cacheWrite = nonnegative(current.cache_creation_input_tokens);
-  const cache = cacheRead === null && cacheWrite === null ? null : (cacheRead ?? 0) + (cacheWrite ?? 0);
+  const rawInput = nonnegative(current.input_tokens);
+  const rawCacheRead = nonnegative(current.cache_read_input_tokens);
+  const rawCacheWrite = nonnegative(current.cache_creation_input_tokens);
+  const rawCache = rawCacheRead === null && rawCacheWrite === null ? null : (rawCacheRead ?? 0) + (rawCacheWrite ?? 0);
   const size = nonnegative(window.context_window_size) || null;
 
   let used = nonnegative(window.used_percentage);
   const remaining = nonnegative(window.remaining_percentage);
   if (used === null && remaining !== null && remaining <= 100) used = 100 - remaining;
-  const measuredTokens = input === null && cache === null ? null : (input ?? 0) + (cache ?? 0);
+  const measuredTokens = rawInput === null && rawCache === null ? null : (rawInput ?? 0) + (rawCache ?? 0);
   const currentTokens = measuredTokens !== null && (measuredTokens > 0 || !used) ? measuredTokens : null;
+  const input = currentTokens === null ? null : rawInput;
+  const cache = currentTokens === null ? null : rawCache;
+  const cacheRead = currentTokens === null ? null : rawCacheRead;
   if (used === null && size !== null && currentTokens !== null) used = 100 * currentTokens / size;
   const tokens = currentTokens ?? (size !== null && used !== null ? Math.round(size * Math.min(used, 100) / 100) : null);
   return used === null && tokens === null ? null : {

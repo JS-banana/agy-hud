@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Context token readouts (`display.contextValue: "tokens"` / `"both"`) and `display.autoCompactWindow` now use measured `current_usage` token counts when available instead of back-calculating from `context_window_size × used_percentage`, avoiding inflated counts and double scaling on `agy 1.5.30+` where `used_percentage` tracks the auto-compaction ceiling.
+- Context token readouts (`display.contextValue: "tokens"` / `"both"`) and `display.autoCompactWindow` now use measured `current_usage` token counts when available instead of back-calculating from `context_window_size × used_percentage`, omit the raw capacity denominator when `used_percentage` reflects a smaller compaction ceiling without `display.autoCompactWindow`, preserve token readouts in `"both"` mode when capacity is omitted, and ignore contradictory all-zero `current_usage` payloads (including replaying older recorded preview frames).
+- Local pricing resolution now strips full `Extra High` / `extra-high` effort suffixes alongside `XHigh`.
 
 ## [0.7.0] - 2026-11-30
 

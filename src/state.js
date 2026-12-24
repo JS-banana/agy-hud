@@ -23,9 +23,10 @@ function contextUsage(window) {
   let used = nonnegative(window.used_percentage);
   const remaining = nonnegative(window.remaining_percentage);
   if (used === null && remaining !== null && remaining <= 100) used = 100 - remaining;
-  const fallbackTokens = input === null ? null : input + (cache ?? 0);
-  if (used === null && size !== null && fallbackTokens !== null) used = 100 * fallbackTokens / size;
-  const tokens = size !== null && used !== null ? Math.round(size * Math.min(used, 100) / 100) : fallbackTokens;
+  const measuredTokens = input === null && cache === null ? null : (input ?? 0) + (cache ?? 0);
+  const currentTokens = measuredTokens !== null && (measuredTokens > 0 || !used) ? measuredTokens : null;
+  if (used === null && size !== null && currentTokens !== null) used = 100 * currentTokens / size;
+  const tokens = currentTokens ?? (size !== null && used !== null ? Math.round(size * Math.min(used, 100) / 100) : null);
   return used === null && tokens === null ? null : {
     used: used === null ? null : percentage(used), input, cache, cacheRead, size, tokens,
   };
@@ -62,7 +63,7 @@ function quotaWindow(quota, key, now) {
 
 const ARGON_MODEL = /(?:^|[^a-z0-9])argon(?:$|[^a-z0-9])/i;
 const GEMINI_MODEL = /(?:^|[^a-z0-9])gemini(?:$|[^a-z0-9])/i;
-const GEMINI_CODENAME = /(?:^|[^a-z0-9])(?:argon|carbon|neon|hydrogen)(?:$|[^a-z0-9])/i;
+const GEMINI_CODENAME = /(?:^|[^a-z0-9])(?:argon|carbon|neon|helium|hydrogen)(?:$|[^a-z0-9])/i;
 const THIRD_PARTY_MODEL = /(?:^|[^a-z0-9])(?:claude|opus|sonnet|haiku|gpt|openai|deepseek|grok|kimi|glm|qwen|minimax)(?:$|[^a-z0-9])/i;
 
 /** @param {Record<string, unknown>} quota
@@ -104,12 +105,15 @@ function subagents(entries) {
   return entries.flatMap((value) => {
     const entry = objectOrEmpty(value);
     const name = labelText(entry.name) || labelText(entry.role);
-    if (!name || (entry.status !== 'running' && entry.status !== 'completed')) return [];
+    const status = entry.status;
+    if (!name || (status !== 'running' && status !== 'waiting' && status !== 'completed')) return [];
     const source = objectOrEmpty(entry.model);
     const model = labelText(source.display_name) || labelText(source.id) || labelText(entry.model);
     const role = labelText(entry.role);
     return [{
-      name, model, role: role === name ? '' : role, running: entry.status === 'running',
+      name, model, role: role === name ? '' : role,
+      running: status === 'running',
+      waiting: status === 'waiting',
       effort: labelText(entry.effort ?? source.effort),
       start: timeValue(entry.started_at), end: timeValue(entry.completed_at),
     }];

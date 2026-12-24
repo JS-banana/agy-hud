@@ -140,14 +140,21 @@ function activityEntries(frame, key) {
     return pack([...running, ...completed], PIPE, frame.width);
   }
   if (key === 'agents' && display.showAgents) {
-    const ordered = [...state.agents.filter(({ running }) => running), ...state.agents.filter(({ running }) => !running).reverse()];
-    return ordered.slice(0, 5).map(({ name, model, role, running, effort, start, end }) => {
+    const waitingIcon = style('⚠', 'warning');
+    const ordered = [
+      ...state.agents.filter(({ waiting }) => waiting),
+      ...state.agents.filter(({ running }) => running),
+      ...state.agents.filter(({ running, waiting }) => !running && !waiting).reverse(),
+    ];
+    return ordered.slice(0, 5).map(({ name, model, role, running, waiting, effort, start, end }) => {
       const description = role ? style(`: ${role}`, 'label') : '';
-      const until = running ? state.now : end;
+      const until = running || waiting ? state.now : end;
       const elapsed = start != null && until != null ? duration(until - start, true) : '';
+      const meta = [waiting ? words.waiting : '', elapsed].filter(Boolean).join(' · ');
       const modelLabel = [model, display.showAgentEffort && effort ? effortText(effort, display.effortFormat) : ''].filter(Boolean).join(' ');
-      return `${running ? activeIcon : doneIcon} ${style(name, 'git')}${modelLabel ? ` ${style(`[${modelLabel}]`, 'label')}` : ''}`
-        + description + (elapsed ? style(` (${elapsed})`, 'label') : '');
+      const icon = waiting ? waitingIcon : running ? activeIcon : doneIcon;
+      return `${icon} ${style(name, 'git')}${modelLabel ? ` ${style(`[${modelLabel}]`, 'label')}` : ''}`
+        + description + (meta ? style(` (${meta})`, 'label') : '');
     });
   }
   if (key === 'tasks' && display.showTasks) {

@@ -57,6 +57,12 @@ test('resolves official model aliases and rate cutovers without a default price'
   assert.equal(local({ id: 'models/gemini-3.8-flash-high' }, newYear).usd, 9);
   assert.equal(local({ display_name: 'Gemini 4 Argon (Medium)' }, december - 1).usd, 12);
   assert.equal(local({ display_name: 'Gemini 4 Argon (Medium)' }, december).usd, 24);
+  assert.equal(local({ display_name: 'Gemini Argon (Medium)' }, december).usd, 24);
+  assert.equal(local({ display_name: 'Gemini Carbon (High)' }, december).usd, 24);
+  assert.equal(local({ display_name: 'Gemini Neon (XHigh)' }).usd, 18);
+  assert.equal(local({ id: 'gemini-helium-xhigh' }).usd, 9);
+  assert.equal(local({ display_name: 'Gemini Helium (High)' }).usd, 9);
+  assert.equal(local({ display_name: 'Gemini Hydrogen (High)' }).usd, 9);
   assert.equal(local({ id: 'gemini-3.1-pro-high' }).usd, 14);
   assert.equal(local({ id: 'claude-opus-5-5-max', display_name: 'Claude Sonnet 5.5 (Thinking)' }).usd, 24);
   assert.equal(local({ display_name: 'Claude Sonnet 5.5 (Thinking)' }).usd, 12);
@@ -413,6 +419,19 @@ test('renders tool and subagent stages with known transcript timings and no inve
   assert.match(running, /✓ mcp__sample__search ×1\n◐ research \[Flash\]$/);
   payload.subagents[0].status = 'completed';
   assert.match(view(payload, config, { activity }), /✓ research \[Flash\]$/);
+
+  const waitingPayload = {
+    ...sample,
+    subagents: [
+      { name: 'done-worker', status: 'completed', model: 'Helium' },
+      { name: 'active-worker', status: 'running', model: 'Helium' },
+      { name: 'approval-worker', status: 'waiting', model: 'Neon', started_at: new Date(NOW - 5000).toISOString() },
+    ],
+  };
+  const waitingView = view(waitingPayload, { display: { showAgents: true } });
+  assert.match(waitingView, /⚠ approval-worker \[Neon\] \(waiting · 5s\)\n◐ active-worker \[Helium\]\n✓ done-worker \[Helium\]$/);
+  const waitingZh = view(waitingPayload, { language: 'zh-Hans', display: { showAgents: true } });
+  assert.match(waitingZh, /⚠ approval-worker \[Neon\] \(等待中 · 5s\)/);
 });
 
 test('counts local customizations up to the repository root and truncates linked rows safely', (t) => {

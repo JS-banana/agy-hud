@@ -63,9 +63,14 @@ export function contextPart(frame, compact, align = false) {
   if (!state.context) return '';
   const { input, cache, tokens: count } = state.context;
   const { display } = config;
+  const measured = input === null && cache === null ? null : (input ?? 0) + (cache ?? 0);
+  const hasCurrentTokens = measured !== null && (measured > 0 || state.context.used === 0 || state.context.used === null);
   const size = display.autoCompactWindow ?? state.context.size;
-  const used = display.autoCompactWindow && count !== null ? percentage(100 * count / display.autoCompactWindow) : state.context.used;
-  const ratio = count === null ? '' : size ? `${tokens(count)}/${tokens(size)}` : tokens(count);
+  const used = display.autoCompactWindow && count !== null && (hasCurrentTokens || state.context.used === null)
+    ? percentage(100 * count / display.autoCompactWindow) : state.context.used;
+  const displayCount = !hasCurrentTokens && display.autoCompactWindow && used !== null
+    ? Math.round(display.autoCompactWindow * used / 100) : count;
+  const ratio = displayCount === null ? '' : size ? `${tokens(displayCount)}/${tokens(size)}` : tokens(displayCount);
   const value = {
     percent: used === null ? ratio : `${used}%`,
     tokens: ratio || (used === null ? '' : `${used}%`),

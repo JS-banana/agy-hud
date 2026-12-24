@@ -7,6 +7,8 @@ import { nonnegative } from './state.js';
 // Standard text API prices in USD per million tokens. Sources are listed in docs/integration.md.
 const flash = { input: 1.50, output: 7.50, intro: { until: Date.UTC(2027, 0, 1), input: 0.75, output: 3.75 } };
 const argonAndCarbon = { input: 4, output: 20, intro: { until: Date.UTC(2026, 11, 1), input: 2, output: 10 } };
+const neon = { input: 3, output: 15 };
+const heliumAndHydrogen = { input: 1.50, output: 7.50 };
 const pro31 = { input: 2, output: 12 }; // Standard prompt tier.
 const sonnet37 = { input: 3, output: 15 };
 const opus4 = { input: 15, output: 75 };
@@ -18,9 +20,14 @@ const modelRates = new Map([
   ['gemini-3-1-pro', pro31],
   ['gemini-3-1-pro-preview', pro31],
   ['gemini-4-argon', argonAndCarbon],
+  ['gemini-argon', argonAndCarbon],
   ['gemini-4-carbon', argonAndCarbon],
-  ['gemini-4-neon', { input: 3, output: 15 }],
-  ['gemini-4-hydrogen', { input: 1.50, output: 7.50 }],
+  ['gemini-carbon', argonAndCarbon],
+  ['gemini-4-neon', neon],
+  ['gemini-neon', neon],
+  ['gemini-helium', heliumAndHydrogen],
+  ['gemini-4-hydrogen', heliumAndHydrogen],
+  ['gemini-hydrogen', heliumAndHydrogen],
   ['claude-sonnet-5-5', { input: 2, output: 10 }],
   ['claude-opus-5-5', { input: 4, output: 20 }],
   ['claude-sonnet-4-6', { input: 3, output: 15 }],
@@ -36,9 +43,9 @@ const modelRates = new Map([
 function modelKey(value) {
   if (typeof value !== 'string') return '';
   return value.trim().toLowerCase().replace(/^models\//, '')
-    .replace(/\s*\((?:thinking|low|medium|high|extra|xhigh|max)\)$/, '')
+    .replace(/\s*\((?:thinking|low|medium|high|extra(?:\s+high)?|xhigh|max)\)$/, '')
     .replace(/[.\s]+/g, '-')
-    .replace(/-(?:thinking|low|medium|high|extra|xhigh|max)$/, '');
+    .replace(/-(?:thinking|low|medium|high|extra(?:-high)?|xhigh|max)$/, '');
 }
 
 /** Resolve the session display amount without changing the reported cost or its ledger.

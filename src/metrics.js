@@ -61,22 +61,30 @@ const metricBar = (frame, percent, shade) => bar(percent, frame.barWidth, frame.
 export function contextPart(frame, compact, align = false) {
   const { state, config, style, words } = frame;
   if (!state.context) return '';
-  const { input, cache, tokens: count } = state.context;
+  const { input, cache, size: reportedSize, tokens: count } = state.context;
   const { display } = config;
-  const size = display.autoCompactWindow ?? state.context.size;
-  const used = display.autoCompactWindow && count !== null ? percentage(100 * count / display.autoCompactWindow) : state.context.used;
-  const ratio = count === null ? '' : size ? `${tokens(count)}/${tokens(size)}` : tokens(count);
+  const measured = input === null && cache === null ? null : (input ?? 0) + (cache ?? 0);
+  const currentTokens = measured !== null && (
+    measured > 0 || ((state.context.used === 0 || state.context.used === null) && (count === null || count === 0))
+  ) ? measured : null;
+  const displayCount = currentTokens ?? count;
+  const customWindow = currentTokens !== null ? display.autoCompactWindow : null;
+  const used = currentTokens !== null && customWindow ? percentage(100 * currentTokens / customWindow) : state.context.used;
+  const sameScale = currentTokens === null || customWindow !== null || reportedSize === null || used === null
+    || Math.abs(used - percentage(100 * currentTokens / reportedSize)) <= 1;
+  const displaySize = customWindow ?? (sameScale ? reportedSize : null);
+  const ratio = displayCount === null ? '' : displaySize ? `${tokens(displayCount)}/${tokens(displaySize)}` : tokens(displayCount);
   const value = {
     percent: used === null ? ratio : `${used}%`,
     tokens: ratio || (used === null ? '' : `${used}%`),
     remaining: used === null ? '' : `${100 - used}%`,
-    both: used === null ? ratio : ratio && size ? `${used}% (${ratio})` : `${used}%`,
+    both: used === null ? ratio : ratio ? `${used}% (${ratio})` : `${used}%`,
   }[display.contextValue];
   if (!value) return '';
   const shade = used === null ? 'context' : used >= display.contextCriticalThreshold ? 'critical'
     : used >= display.contextWarningThreshold ? 'warning' : 'context';
   const details = [];
-  if (display.showTokenBreakdown && used !== null && used >= display.contextCriticalThreshold) {
+  if (currentTokens !== null && display.showTokenBreakdown && used !== null && used >= display.contextCriticalThreshold) {
     if (input !== null) details.push(`${words.input}: ${tokens(input)}`);
     if (cache !== null) details.push(`${words.cacheTokens}: ${tokens(cache)}`);
   }

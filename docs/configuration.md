@@ -91,7 +91,7 @@ node src/cli.js config set '{"$schema":"./agy-hud.schema.json"}'
 | `contextWarningThreshold` | `70` | Percentage (`0`–`100`) to switch context color to `warning` |
 | `contextCriticalThreshold` | `85` | Percentage (`0`–`100`, `>= contextWarningThreshold`) for `critical` color and token breakdown |
 | `showTokenBreakdown` | `true` | Show input and cache breakdown when context exceeds the critical threshold |
-| `autoCompactWindow` | `null` | Override context capacity for display (`null` uses `agy`'s reported size) |
+| `autoCompactWindow` | `null` | Override context capacity for display when current token counts are available (`null` uses `agy`'s reported size) |
 | `showUsage` | `true` | Show model-group quota when supplied by `agy` |
 | `usageBarEnabled` | `true` | Render quota windows as progress bars |
 | `usageValue` | `"percent"` | `"percent"` (used) or `"remaining"` |
@@ -125,7 +125,7 @@ node src/cli.js config set '{"$schema":"./agy-hud.schema.json"}'
 | `showTools` | `false` | Show running tools and completed tool counts |
 | `showSkills` | `false` | Show recognized skill activity |
 | `showMcp` | `false` | Show recognized MCP tool activity |
-| `showAgents` | `false` | Show running and completed subagents |
+| `showAgents` | `false` | Show running, waiting, and completed subagents |
 | `showAgentEffort` | `false` | Show subagent reasoning effort when provided |
 | `toolNameMaxLength` | `0` | Truncate tool names to this width (`0` keeps full name) |
 | `toolsMaxVisible` | `4` | Maximum completed tools shown (`1`–`20`) |

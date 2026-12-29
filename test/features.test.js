@@ -50,13 +50,25 @@ test('prefers a reported cost including zero and estimates absent amounts from c
 
 test('resolves official model aliases and rate cutovers without a default price', () => {
   const window = { total_input_tokens: 1_000_000, total_output_tokens: 1_000_000 };
-  const local = (model, now = NOW) => resolveCost(normalizeState({ model, context_window: window }, now));
+  const asymmetric = { total_input_tokens: 1_000_000, total_output_tokens: 100_000 };
+  const local = (model, now = NOW, usage = window) => resolveCost(normalizeState({ model, context_window: usage }, now));
   const newYear = Date.UTC(2027, 0, 1);
   const december = Date.UTC(2026, 11, 1);
   assert.equal(local({ id: 'models/gemini-3.8-flash-high' }, newYear - 1).usd, 4.50);
   assert.equal(local({ id: 'models/gemini-3.8-flash-high' }, newYear).usd, 9);
   assert.equal(local({ display_name: 'Gemini 4 Argon (Medium)' }, december - 1).usd, 12);
   assert.equal(local({ display_name: 'Gemini 4 Argon (Medium)' }, december).usd, 24);
+  assert.equal(local({ display_name: 'Gemini Argon (Medium)' }, december - 1, asymmetric).usd, 3);
+  assert.equal(local({ display_name: 'Gemini Argon (Medium)' }, december, asymmetric).usd, 6);
+  assert.equal(local({ display_name: 'Gemini Carbon (High)' }, december - 1, asymmetric).usd, 3);
+  assert.equal(local({ display_name: 'Gemini Carbon (High)' }, december, asymmetric).usd, 6);
+  assert.equal(local({ display_name: 'Gemini Neon (XHigh)' }, NOW, asymmetric).usd, 4.5);
+  assert.equal(local({ display_name: 'Gemini Neon (Extra High)' }, NOW, asymmetric).usd, 4.5);
+  assert.equal(local({ id: 'gemini-helium-xhigh' }, NOW, asymmetric).usd, 2.25);
+  assert.equal(local({ id: 'gemini-helium-extra-high' }, NOW, asymmetric).usd, 2.25);
+  assert.equal(local({ display_name: 'Gemini Helium (High)' }, NOW, asymmetric).usd, 2.25);
+  assert.equal(local({ display_name: 'Gemini Helium (Extra High)' }, NOW, asymmetric).usd, 2.25);
+  assert.equal(local({ display_name: 'Gemini Hydrogen (High)' }, NOW, asymmetric).usd, 2.25);
   assert.equal(local({ id: 'gemini-3.1-pro-high' }).usd, 14);
   assert.equal(local({ id: 'claude-opus-5-5-max', display_name: 'Claude Sonnet 5.5 (Thinking)' }).usd, 24);
   assert.equal(local({ display_name: 'Claude Sonnet 5.5 (Thinking)' }).usd, 12);
@@ -413,6 +425,34 @@ test('renders tool and subagent stages with known transcript timings and no inve
   assert.match(running, /✓ mcp__sample__search ×1\n◐ research \[Flash\]$/);
   payload.subagents[0].status = 'completed';
   assert.match(view(payload, config, { activity }), /✓ research \[Flash\]$/);
+
+  const waitingPayload = {
+    ...sample,
+    subagents: [
+      { name: 'done-1', status: 'completed', model: 'Helium' },
+      { name: 'done-2', status: 'completed', model: 'Helium' },
+      { name: 'done-3', status: 'completed', model: 'Helium' },
+      { name: 'active-worker', status: 'running', model: 'Helium' },
+      { name: 'future-wait', status: 'waiting', model: 'Neon', started_at: new Date(NOW + 5000).toISOString() },
+      { name: 'approval-worker', status: 'waiting', model: 'Neon', started_at: new Date(NOW - 5000).toISOString() },
+      { name: 'timeless-wait', status: 'waiting', model: 'Neon' },
+    ],
+  };
+  const waitingView = view(waitingPayload, { display: { showAgents: true } });
+  assert.match(
+    waitingView,
+    /⚠ future-wait \[Neon\] \(waiting\)\n⚠ approval-worker \[Neon\] \(waiting · 5s\)\n⚠ timeless-wait \[Neon\] \(waiting\)\n◐ active-worker \[Helium\]\n✓ done-3 \[Helium\]$/,
+  );
+  assert.doesNotMatch(waitingView, /done-1|done-2/);
+  const waitingZh = view(waitingPayload, { language: 'zh-Hans', display: { showAgents: true } });
+  assert.match(waitingZh, /⚠ approval-worker \[Neon\] \(等待中 · 5s\)/);
+  assert.match(waitingZh, /⚠ timeless-wait \[Neon\] \(等待中\)/);
+  const waitingHant = view(waitingPayload, { language: 'zh-Hant', display: { showAgents: true } });
+  assert.match(waitingHant, /⚠ timeless-wait \[Neon\] \(等待中\)/);
+  const waitingColor = render(normalizeState(waitingPayload, NOW), normalizeConfig({ display: { showAgents: true } }), { color: true });
+  assert.match(waitingColor, /\x1b\[33m⚠\x1b\[0m/);
+  const waitingNarrow = view({ ...waitingPayload, terminal_width: 32 }, { display: { showAgents: true } });
+  for (const line of waitingNarrow.split('\n')) assert.ok(visibleWidth(line) <= 32, line);
 });
 
 test('counts local customizations up to the repository root and truncates linked rows safely', (t) => {

@@ -135,7 +135,7 @@ test('matches orchestrator, Gemini codename, and underscore-delimited model IDs 
     '3p-5h': { remaining_fraction: 0.15, reset_in_seconds: 3600 },
     '3p-weekly': { remaining_fraction: 0.50, reset_in_seconds: 500_000 },
   };
-  for (const displayName of ['Orchestrator (Neon)', 'Orchestrator (Hydrogen)', 'Orchestrator (Carbon)']) {
+  for (const displayName of ['Orchestrator (Neon)', 'Orchestrator (Helium)', 'Orchestrator (Hydrogen)', 'Orchestrator (Carbon)']) {
     const state = normalizeState({ ...payload, quota: dualQuota, model: { display_name: displayName } });
     assert.equal(state.quota.key, 'gemini');
     assert.equal(state.quota.short.used, 25);
@@ -148,6 +148,10 @@ test('matches orchestrator, Gemini codename, and underscore-delimited model IDs 
   const underscoreGemini = normalizeState({ ...payload, quota: dualQuota, model: { id: 'MODEL_ORCHESTRATOR_NEON' } });
   assert.equal(underscoreGemini.quota.key, 'gemini');
   assert.equal(underscoreGemini.quota.short.used, 25);
+
+  const underscoreHelium = normalizeState({ ...payload, quota: dualQuota, model: { id: 'MODEL_ORCHESTRATOR_HELIUM' } });
+  assert.equal(underscoreHelium.quota.key, 'gemini');
+  assert.equal(underscoreHelium.quota.short.used, 25);
 
   const underscoreThirdParty = normalizeState({ ...payload, quota: dualQuota, model: { id: 'MODEL_CLAUDE_OPUS_4_6' } });
   assert.equal(underscoreThirdParty.quota.key, '3p');
@@ -272,6 +276,149 @@ test('respects explicit context zero and never uses cumulative input as the cont
   const current_usage = { input_tokens: 450, cache_read_input_tokens: 30, cache_creation_input_tokens: 20 };
   const state = normalizeState({ context_window: { context_window_size: 1000, current_usage } });
   assert.deepEqual(state.context, { used: 50, input: 450, cache: 50, cacheRead: 30, size: 1000, tokens: 500 });
+});
+
+test('prefers current_usage tokens over raw-capacity back-calculation for compaction-aligned percentages', () => {
+  const ceilingPayload = {
+    ...payload,
+    context_window: {
+      context_window_size: 1_048_576,
+      used_percentage: 39.5,
+      current_usage: { input_tokens: 25_000, cache_read_input_tokens: 177_400 },
+    },
+  };
+  const state = normalizeState(ceilingPayload);
+  assert.equal(state.context.used, 40);
+  assert.equal(state.context.tokens, 202_400);
+  assert.match(render(state, normalizeConfig({ display: { contextValue: 'both' } }), { color: false }), /40% \(202k\)(?!\/)/);
+  assert.match(render(state, normalizeConfig({ display: { contextValue: 'tokens' } }), { color: false }), / 202k(?!\/)/);
+  assert.match(render(state, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 512_000 } }), { color: false }), /40% \(202k\/512k\)/);
+  assert.match(render(state, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 400_000 } }), { color: false }), /51% \(202k\/400k\)/);
+
+  const sameScale = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 200_000, used_percentage: 40, current_usage: { input_tokens: 80_000 } },
+  });
+  assert.match(render(sameScale, normalizeConfig({ display: { contextValue: 'both' } }), { color: false }), /40% \(80k\/200k\)/);
+
+  const zeroSize = normalizeState({
+    ...payload,
+    context_window: {
+      context_window_size: 0,
+      used_percentage: 39.5,
+      current_usage: { input_tokens: 25_000, cache_read_input_tokens: 177_400 },
+    },
+  });
+  assert.match(render(zeroSize, normalizeConfig({ display: { contextValue: 'tokens' } }), { color: false }), / 202k(?!\/)/);
+  assert.match(render(zeroSize, normalizeConfig({ display: { contextValue: 'both' } }), { color: false }), /40% \(202k\)/);
+
+  const withoutCurrent = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 200_000, used_percentage: 45 },
+  });
+  assert.match(
+    render(withoutCurrent, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 100_000 } }), { color: false }),
+    /45% \(90k\/200k\)/,
+  );
+  const fractionalWithoutCurrent = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 512_000, used_percentage: 39.5 },
+  });
+  assert.match(
+    render(fractionalWithoutCurrent, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 512_000 } }), { color: false }),
+    /40% \(202k\/512k\)/,
+  );
+  const tinyWithoutCurrent = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 512_000, used_percentage: 0.2 },
+  });
+  assert.match(
+    render(tinyWithoutCurrent, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 512_000 } }), { color: false }),
+    /0% \(1k\/512k\)/,
+  );
+
+  const tinyZeroCurrent = normalizeState({
+    ...payload,
+    context_window: {
+      context_window_size: 1_048_576,
+      used_percentage: 0.2,
+      current_usage: { input_tokens: 0, cache_read_input_tokens: 0 },
+    },
+  });
+  assert.equal(tinyZeroCurrent.context.input, null);
+  assert.equal(tinyZeroCurrent.context.cache, null);
+  assert.equal(tinyZeroCurrent.context.tokens, 2097);
+  assert.match(
+    render(tinyZeroCurrent, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 100_000 } }), { color: false }),
+    /0% \(2k\/1\.0M\)/,
+  );
+  const tinyRemainingZeroCache = normalizeState({
+    ...payload,
+    context_window: {
+      context_window_size: 1_048_576,
+      remaining_percentage: 99.8,
+      current_usage: { cache_read_input_tokens: 0 },
+    },
+  });
+  assert.match(
+    render(tinyRemainingZeroCache, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 100_000 } }), { color: false }),
+    /0% \(2k\/1\.0M\)/,
+  );
+
+  const explicitZero = normalizeState({
+    ...payload,
+    context_window: {
+      context_window_size: 200_000,
+      used_percentage: 0,
+      current_usage: { input_tokens: 0, cache_read_input_tokens: 0 },
+    },
+  });
+  assert.match(
+    render(explicitZero, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 100_000 } }), { color: false }),
+    /0% \(0\/100k\)/,
+  );
+
+  const zeroCurrentWithPercent = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 200_000, used_percentage: 86, current_usage: { input_tokens: 0, cache_read_input_tokens: 0 } },
+  });
+  assert.equal(zeroCurrentWithPercent.context.tokens, 172_000);
+  const criticalZeroView = render(zeroCurrentWithPercent, normalizeConfig({ display: { contextValue: 'both' } }), { color: false });
+  assert.match(criticalZeroView, /86% \(172k\/200k\)/);
+  assert.doesNotMatch(criticalZeroView, /\(in: 0/);
+
+  const zeroInputWithCache = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 512_000, used_percentage: 86, current_usage: { input_tokens: 0, cache_read_input_tokens: 440_000 } },
+  });
+  assert.match(
+    render(zeroInputWithCache, normalizeConfig({ display: { contextValue: 'both' } }), { color: false }),
+    /86% \(440k\/512k\) \(in: 0, cache: 440k\)/,
+  );
+
+  const legacyRecorded = {
+    ...state,
+    context: { used: 40, input: 25_000, cache: 177_400, cacheRead: 177_400, size: 1_048_576, tokens: 414_188 },
+  };
+  assert.match(render(legacyRecorded, normalizeConfig({ display: { contextValue: 'both' } }), { color: false }), /40% \(202k\)(?!\/)/);
+  assert.match(
+    render(legacyRecorded, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 400_000 } }), { color: false }),
+    /51% \(202k\/400k\)/,
+  );
+  const legacyZeroRecorded = {
+    ...state,
+    context: { used: 86, input: 0, cache: 0, cacheRead: 0, size: 512_000, tokens: 440_320 },
+  };
+  const legacyZeroView = render(legacyZeroRecorded, normalizeConfig({ display: { contextValue: 'both', autoCompactWindow: 400_000 } }), { color: false });
+  assert.match(legacyZeroView, /86% \(440k\/512k\)/);
+  assert.doesNotMatch(legacyZeroView, /\(in: 0/);
+
+  const cacheOnly = normalizeState({
+    ...payload,
+    context_window: { context_window_size: 1000, current_usage: { cache_read_input_tokens: 500 } },
+  });
+  assert.equal(cacheOnly.context.tokens, 500);
+  assert.equal(cacheOnly.context.used, 50);
 });
 
 test('truncates by terminal cells and keeps untrusted labels out of ANSI controls', () => {
